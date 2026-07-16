@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>裏試合 — Combats Clandestins</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121210;
+    --bg2:#1b1b16;
+    --bg3:#232219;
+    --paper:#e6dcc0;
+    --paper2:#ddd0ac;
+    --ink:#201c14;
+    --blood:#9c2027;
+    --blood-dark:#6e1418;
+    --tape:#d6a531;
+    --muted:#8c8674;
+    --line:#3a382c;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, #23211a 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 110%, #1a1c17 0%, transparent 50%),
+      var(--bg);
+    color:var(--paper);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .noise{
+    position:fixed; inset:0; pointer-events:none; opacity:.05; mix-blend-mode:overlay; z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative; z-index:1; max-width:920px; margin:0 auto; padding:28px 18px 80px;}
+
+  /* HEADER */
+  header{ text-align:center; padding:22px 0 30px; border-bottom:2px solid var(--line); margin-bottom:34px; position:relative;}
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace; letter-spacing:.35em; text-transform:uppercase;
+    font-size:11px; color:var(--tape); margin-bottom:10px;
+  }
+  h1{
+    font-family:'Bebas Neue', sans-serif; letter-spacing:.06em;
+    font-size:clamp(42px,9vw,72px); line-height:.9; margin:0; color:var(--paper);
+    text-shadow:0 0 40px rgba(156,32,39,.25);
+  }
+  h1 span{color:var(--blood);}
+  .subtitle{ color:var(--muted); font-size:14px; margin-top:10px; font-family:'JetBrains Mono',monospace;}
+
+  /* SECTION LABELS */
+  .section-label{
+    display:flex; align-items:center; gap:12px; margin:38px 0 16px;
+    font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted);
+  }
+  .section-label::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  /* FIGHT CARD */
+  .fight{
+    background:linear-gradient(180deg,var(--bg3),var(--bg2));
+    border:1px solid var(--line); border-radius:2px; margin-bottom:22px; overflow:hidden;
+    position:relative;
+  }
+  .fight.closed{opacity:.55;}
+  .fight-top{ display:flex; align-items:stretch; }
+  .fighter-block{ flex:1; padding:20px; text-align:center; position:relative;}
+  .fighter-block.left{border-right:1px dashed var(--line);}
+  .fighter-name{ font-family:'Bebas Neue',sans-serif; font-size:26px; letter-spacing:.03em; color:var(--paper);}
+  .fighter-cote{
+    margin-top:8px; font-family:'JetBrains Mono',monospace; font-size:28px; font-weight:700; color:var(--tape);
+  }
+  .fighter-pool{font-size:11px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-top:4px;}
+  .vs{
+    display:flex; align-items:center; justify-content:center; width:46px; flex:none;
+    font-family:'Bebas Neue',sans-serif; color:var(--blood); font-size:20px; background:var(--bg);
+    border-left:1px dashed var(--line); border-right:1px dashed var(--line);
+  }
+  .fight-meta{
+    display:flex; justify-content:space-between; align-items:center; padding:10px 16px;
+    border-top:1px solid var(--line); background:rgba(0,0,0,.15);
+  }
+  .pool-total{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted);}
+  .status-tag{
+    font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.15em; text-transform:uppercase;
+    padding:3px 8px; border:1px solid var(--tape); color:var(--tape); border-radius:2px;
+  }
+  .status-tag.closed{border-color:var(--blood); color:var(--blood);}
+  .fight-actions{ display:flex; gap:1px; background:var(--line);}
+  .btn-bet{
+    flex:1; padding:13px; border:none; background:var(--blood); color:var(--paper);
+    font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    cursor:pointer; transition:background .15s;
+  }
+  .btn-bet:hover{background:var(--blood-dark);}
+  .btn-bet:disabled{background:var(--bg3); color:var(--muted); cursor:not-allowed;}
+
+  .winner-banner{
+    padding:10px 16px; font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.1em;
+    background:rgba(156,32,39,.12); color:var(--tape); border-top:1px solid var(--line);
+  }
+
+  /* EMPTY STATE */
+  .empty{
+    text-align:center; padding:50px 20px; color:var(--muted); font-family:'JetBrains Mono',monospace;
+    font-size:13px; border:1px dashed var(--line); border-radius:2px;
+  }
+
+  /* MODAL / TICKET */
+  .overlay{
+    position:fixed; inset:0; background:rgba(8,8,6,.75); backdrop-filter:blur(2px);
+    display:flex; align-items:center; justify-content:center; padding:20px; z-index:50;
+  }
+  .hidden{display:none !important;}
+  .ticket{
+    width:100%; max-width:420px; background:var(--paper); color:var(--ink); border-radius:2px;
+    position:relative; box-shadow:0 30px 80px rgba(0,0,0,.6);
+    max-height:88vh; overflow-y:auto;
+  }
+  .ticket::before, .ticket::after{
+    content:""; position:absolute; width:16px; height:16px; background:var(--bg); border-radius:50%;
+    top:50%; transform:translateY(-50%);
+  }
+  .ticket-head{
+    padding:18px 22px 14px; border-bottom:2px dashed var(--muted);
+    display:flex; justify-content:space-between; align-items:flex-start;
+  }
+  .ticket-head h2{ font-family:'Bebas Neue',sans-serif; font-size:26px; margin:0; letter-spacing:.03em;}
+  .ticket-head .close{ background:none;border:none;font-size:20px;cursor:pointer;color:var(--ink); line-height:1;}
+  .ticket-sub{font-family:'JetBrains Mono',monospace; font-size:11px; color:#5c5644; margin-top:4px;}
+  .ticket-body{padding:18px 22px 22px;}
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block; font-family:'JetBrains Mono',monospace; font-size:10px; text-transform:uppercase;
+    letter-spacing:.12em; color:#5c5644; margin-bottom:6px;
+  }
+  .field input, .field select{
+    width:100%; padding:10px 11px; border:1px solid #b9ac82; background:#f2ead3; color:var(--ink);
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:14px; border-radius:2px;
+  }
+  .field input:focus, .field select:focus{ outline:2px solid var(--blood); outline-offset:1px;}
+  .fighter-choice{ display:flex; gap:8px;}
+  .fighter-choice label{
+    flex:1; border:1px solid #b9ac82; text-align:center; padding:10px 6px; cursor:pointer;
+    font-family:'JetBrains Mono',monospace; font-size:12px; border-radius:2px; background:#f2ead3;
+  }
+  .fighter-choice input{display:none;}
+  .fighter-choice input:checked + span{ color:var(--paper);}
+  .fighter-choice label:has(input:checked){ background:var(--blood); border-color:var(--blood); color:var(--paper);}
+  .hint{font-size:11px; color:#7a735a; margin-top:4px;}
+  .submit-btn{
+    width:100%; padding:13px; background:var(--ink); color:var(--paper); border:none; border-radius:2px;
+    font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.15em; text-transform:uppercase;
+    cursor:pointer; margin-top:6px;
+  }
+  .submit-btn:hover{background:#000;}
+  .error-msg{ color:var(--blood); font-size:12px; font-family:'JetBrains Mono',monospace; margin-top:8px; display:none;}
+  .stamp{
+    display:none; text-align:center; padding:26px 22px; font-family:'Bebas Neue',sans-serif;
+    font-size:28px; color:var(--blood); border:3px solid var(--blood); border-radius:4px; margin:6px 0;
+    transform:rotate(-3deg); letter-spacing:.05em;
+  }
+
+  /* ADMIN */
+  .admin-toggle{
+    display:block; margin:40px auto 0; background:none; border:1px solid var(--line); color:var(--muted);
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.1em; padding:8px 14px;
+    border-radius:2px; cursor:pointer;
+  }
+  .admin-panel{
+    margin-top:16px; border:1px solid var(--tape); background:rgba(214,165,49,.05); border-radius:2px; padding:18px;
+  }
+  .admin-panel h3{ font-family:'Bebas Neue',sans-serif; font-size:20px; margin:0 0 12px; color:var(--tape); letter-spacing:.04em;}
+  .admin-row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;}
+  .admin-row input{
+    flex:1; min-width:140px; padding:9px 10px; background:var(--bg); border:1px solid var(--line); color:var(--paper);
+    font-family:'JetBrains Mono',monospace; font-size:13px; border-radius:2px;
+  }
+  .admin-btn{
+    padding:9px 16px; background:var(--tape); color:var(--ink); border:none; font-family:'JetBrains Mono',monospace;
+    font-size:12px; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; border-radius:2px;
+  }
+  .admin-list{margin-top:16px; display:flex; flex-direction:column; gap:8px;}
+  .admin-item{
+    display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:var(--bg);
+    border:1px solid var(--line); border-radius:2px; font-family:'JetBrains Mono',monospace; font-size:12px;
+  }
+  .admin-item .mini-btn{
+    background:none; border:1px solid var(--line); color:var(--muted); font-size:10px; padding:4px 8px;
+    border-radius:2px; cursor:pointer; margin-left:6px;
+  }
+  .admin-item .mini-btn.win{border-color:var(--tape); color:var(--tape);}
+  .admin-item .mini-btn.del{border-color:var(--blood); color:var(--blood);}
+  .bets-view{ margin-top:10px; font-size:11px; color:var(--muted);}
+  .bets-view table{width:100%; border-collapse:collapse; margin-top:6px;}
+  .bets-view td, .bets-view th{ padding:4px 6px; border-bottom:1px solid var(--line); text-align:left;}
+
+  footer{text-align:center; margin-top:60px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:11px;}
+
+  .toast{
+    position:fixed; top:16px; left:50%; transform:translateX(-50%); z-index:200;
+    background:var(--blood-dark); color:var(--paper); border:1px solid var(--blood);
+    font-family:'JetBrains Mono',monospace; font-size:12px; padding:10px 16px; border-radius:2px;
+    max-width:90%; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .toast.ok{ background:#20321f; border-color:var(--tape); }
+
+  .log-panel{ margin-top:20px; }
+  .log-panel h3{ font-family:'Bebas Neue',sans-serif; font-size:20px; margin:0 0 10px; color:var(--tape); letter-spacing:.04em;}
+  .log-list{
+    max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:2px; background:var(--bg);
+  }
+  .log-item{
+    padding:8px 12px; border-bottom:1px solid var(--line); font-family:'JetBrains Mono',monospace; font-size:11px;
+    color:var(--muted); display:flex; gap:10px;
+  }
+  .log-item:last-child{border-bottom:none;}
+  .log-item .log-time{ color:var(--tape); flex:none; white-space:nowrap;}
+  .log-item .log-text{ color:var(--paper);}
+  .log-empty{ padding:14px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:12px; text-align:center;}
+
+  .conn-status{
+    text-align:center; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em;
+    color:var(--muted); margin-top:8px;
+  }
+  .conn-status.ok{ color:#7a9c6f; }
+  .conn-status.err{ color:var(--blood); }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">GAKURAN RP · SALLE ARRIÈRE</div>
+    <h1>裏試合<br><span>COMBATS CLANDESTINS</span></h1>
+    <div class="subtitle">Misez vos yen. La cote bouge à chaque pari. Plafond : 2000¥ par pari.</div>
+    <div id="connStatus" class="conn-status">Connexion à la base…</div>
+  </header>
+
+  <div class="section-label">Combats en cours</div>
+  <div id="fightsList"></div>
+
+  <button class="admin-toggle" id="adminToggle">↳ Espace organisateur</button>
+  <div id="adminPanel" class="admin-panel hidden">
+    <div id="adminLoginView">
+      <div class="admin-row">
+        <input type="password" id="adminPass" placeholder="Code organisateur">
+        <button class="admin-btn" id="adminLoginBtn">Entrer</button>
+      </div>
+    </div>
+    <div id="adminMainView" class="hidden">
+      <h3>Créer un combat</h3>
+      <div class="admin-row">
+        <input type="text" id="newFighterA" placeholder="Combattant A">
+        <input type="text" id="newFighterB" placeholder="Combattant B">
+        <button class="admin-btn" id="createFightBtn">Créer</button>
+      </div>
+      <h3 style="margin-top:20px;">Combats existants</h3>
+      <div id="adminFightList" class="admin-list"></div>
+
+      <div class="log-panel">
+        <h3>Journal d'activité</h3>
+        <div class="hint" style="margin-bottom:8px;">Chaque création, pari, clôture ou suppression est horodatée ici — pour repérer toute anomalie ou tentative d'arnaque.</div>
+        <div id="logList" class="log-list"><div class="log-empty">Chargement…</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer"></div>
+
+  <footer>Usage interne au serveur RP — les yen misés ici n'ont aucune valeur réelle.</footer>
+</div>
+
+<!-- MODAL PARI -->
+<div id="betOverlay" class="overlay hidden">
+  <div class="ticket">
+    <div class="ticket-head">
+      <div>
+        <h2 id="ticketTitle">Ticket de pari</h2>
+        <div class="ticket-sub" id="ticketSub"></div>
+      </div>
+      <button class="close" id="closeTicket">✕</button>
+    </div>
+    <div class="ticket-body">
+      <div id="stampOk" class="stamp">MISE ENREGISTRÉE</div>
+      <form id="betForm">
+        <div class="field">
+          <label>Nom Prénom RP</label>
+          <input type="text" id="bNomRp" required placeholder="ex. Ryo Tanaka">
+        </div>
+        <div class="field">
+          <label>Pseudo Discord</label>
+          <input type="text" id="bDiscord" required placeholder="ex. ryo_gk">
+        </div>
+        <div class="field">
+          <label>Vous misez sur</label>
+          <div class="fighter-choice" id="fighterChoice"></div>
+        </div>
+        <div class="field">
+          <label>Montant (¥, max 2000)</label>
+          <input type="number" id="bMontant" required min="1" max="2000" placeholder="ex. 500">
+        </div>
+        <div class="field">
+          <label>Tag YenApp</label>
+          <input type="text" id="bTag" required placeholder="ex. @ryo.yen">
+          <div class="hint">Le pseudo affiché sur votre appli YenApp, pour l'envoi des gains.</div>
+        </div>
+        <button type="submit" class="submit-btn">Valider le pari</button>
+        <div class="error-msg" id="betError"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- FIREBASE SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyATKUPrV0qEHJi8s1Fp3_gq1iV8WTLO4ks",
+  authDomain: "acrfc-72395.firebaseapp.com",
+  projectId: "acrfc-72395",
+  storageBucket: "acrfc-72395.firebasestorage.app",
+  messagingSenderId: "193657739967",
+  appId: "1:193657739967:web:249fbceb8c94abd50c440a",
+  measurementId: "G-K42V7J0FCF"
+};
+let db = null;
+try{
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+}catch(e){
+  console.error('Firebase init error', e);
+}
+</script>
+
+<script>
+const ADMIN_CODE = "gakuran69"; // à changer si besoin, stocké côté client uniquement
+
+let fights = [];   // cache local, synchronisé en temps réel avec Firestore
+let allBets = [];  // cache local de tous les paris, tous combats confondus
+let currentFightId = null;
+let isAdmin = false;
+
+function showToast(msg, ok){
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast' + (ok ? ' ok' : '');
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(()=>{ t.remove(); }, 4500);
+}
+function setConnStatus(state, msg){
+  const el = document.getElementById('connStatus');
+  el.className = 'conn-status ' + (state || '');
+  el.textContent = msg;
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function formatTime(ts){
+  const d = new Date(ts);
+  return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}) + ' ' + d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+}
+
+// ---- LOGS ----
+async function addLog(text){
+  try{
+    await db.collection('logs').add({ text, time: Date.now() });
+  }catch(e){ console.error('addLog error', e); }
+}
+async function renderLogs(){
+  const el = document.getElementById('logList');
+  if(!el) return;
+  try{
+    const snap = await db.collection('logs').orderBy('time','desc').limit(300).get();
+    const logs = snap.docs.map(d=>d.data());
+    if(logs.length === 0){ el.innerHTML = '<div class="log-empty">Aucune activité enregistrée.</div>'; return; }
+    el.innerHTML = logs.map(l => `<div class="log-item"><span class="log-time">${formatTime(l.time)}</span><span class="log-text">${escapeHtml(l.text)}</span></div>`).join('');
+  }catch(e){
+    console.error('renderLogs error', e);
+    el.innerHTML = '<div class="log-empty">Erreur de chargement du journal.</div>';
+  }
+}
+
+// ---- ODDS ----
+function computeOdds(fightId, fighterA, fighterB){
+  let totalA = 0, totalB = 0;
+  allBets.filter(b => b.fightId === fightId).forEach(b=>{
+    if(b.fighter === fighterA) totalA += b.montant;
+    else totalB += b.montant;
+  });
+  const total = totalA + totalB;
+  const coteA = totalA > 0 ? (total / totalA) : 1.90;
+  const coteB = totalB > 0 ? (total / totalB) : 1.90;
+  return { totalA, totalB, total, coteA: coteA.toFixed(2), coteB: coteB.toFixed(2) };
+}
+
+// ---- RENDER FIGHTS ----
+function renderFights(){
+  const list = document.getElementById('fightsList');
+  if(fights.length === 0){
+    list.innerHTML = '<div class="empty">Aucun combat programmé pour l\'instant.</div>';
+    return;
+  }
+  let html = '';
+  for(const f of fights){
+    const odds = computeOdds(f.id, f.fighterA, f.fighterB);
+    const closed = f.status !== 'open';
+    html += `
+    <div class="fight ${closed?'closed':''}">
+      <div class="fight-top">
+        <div class="fighter-block left">
+          <div class="fighter-name">${escapeHtml(f.fighterA)}</div>
+          <div class="fighter-cote">${odds.coteA}</div>
+          <div class="fighter-pool">${odds.totalA}¥ misés</div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="fighter-block">
+          <div class="fighter-name">${escapeHtml(f.fighterB)}</div>
+          <div class="fighter-cote">${odds.coteB}</div>
+          <div class="fighter-pool">${odds.totalB}¥ misés</div>
+        </div>
+      </div>
+      <div class="fight-meta">
+        <span class="pool-total">Cagnotte totale : ${odds.total}¥</span>
+        <span class="status-tag ${closed?'closed':''}">${f.status === 'open' ? 'Ouvert' : (f.status === 'settled' ? 'Terminé' : 'Fermé')}</span>
+      </div>
+      ${f.status === 'settled' ? `<div class="winner-banner">Vainqueur : ${escapeHtml(f.winner)} — cote finale x${f.finalMultiplier || '—'}</div>` : ''}
+      <div class="fight-actions">
+        <button class="btn-bet" data-id="${f.id}" ${closed ? 'disabled' : ''}>${closed ? 'Paris clos' : 'Parier'}</button>
+      </div>
+    </div>`;
+  }
+  list.innerHTML = html;
+  list.querySelectorAll('.btn-bet').forEach(btn=>{
+    btn.addEventListener('click', ()=> openTicket(btn.dataset.id));
+  });
+}
+
+// ---- BET TICKET MODAL ----
+function openTicket(fightId){
+  const f = fights.find(x=>x.id === fightId);
+  if(!f) return;
+  currentFightId = fightId;
+  document.getElementById('ticketTitle').textContent = 'Ticket de pari';
+  document.getElementById('ticketSub').textContent = `${f.fighterA} vs ${f.fighterB}`;
+  document.getElementById('fighterChoice').innerHTML = `
+    <label><input type="radio" name="fighter" value="${escapeHtml(f.fighterA)}" checked><span>${escapeHtml(f.fighterA)}</span></label>
+    <label><input type="radio" name="fighter" value="${escapeHtml(f.fighterB)}"><span>${escapeHtml(f.fighterB)}</span></label>
+  `;
+  document.getElementById('betForm').reset();
+  document.getElementById('betForm').classList.remove('hidden');
+  document.getElementById('stampOk').style.display = 'none';
+  document.getElementById('betError').style.display = 'none';
+  document.getElementById('betOverlay').classList.remove('hidden');
+}
+
+document.getElementById('closeTicket').addEventListener('click', ()=>{
+  document.getElementById('betOverlay').classList.add('hidden');
+});
+document.getElementById('betOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'betOverlay') document.getElementById('betOverlay').classList.add('hidden');
+});
+
+document.getElementById('betForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const errEl = document.getElementById('betError');
+  errEl.style.display = 'none';
+  const nomRp = document.getElementById('bNomRp').value.trim();
+  const discord = document.getElementById('bDiscord').value.trim();
+  const fighterSel = document.querySelector('input[name="fighter"]:checked');
+  const montant = parseInt(document.getElementById('bMontant').value, 10);
+  const tag = document.getElementById('bTag').value.trim();
+
+  if(!nomRp || !discord || !fighterSel || !tag || !montant){
+    errEl.textContent = 'Merci de remplir tous les champs.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if(montant < 1 || montant > 2000){
+    errEl.textContent = 'Le montant doit être compris entre 1 et 2000 yen.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const f = fights.find(x=>x.id === currentFightId);
+  if(!f || f.status !== 'open'){
+    errEl.textContent = 'Ce combat n\'accepte plus de paris.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const submitBtn = document.querySelector('#betForm .submit-btn');
+  if(!db){
+    errEl.textContent = "Base indisponible ici (aperçu intégré) — teste une fois le site publié en ligne.";
+    errEl.style.display = 'block';
+    return;
+  }
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Envoi…';
+
+  try{
+    await db.collection('bets').add({
+      fightId: currentFightId, nomRp, discord, fighter: fighterSel.value, montant, tag, timestamp: Date.now()
+    });
+    await addLog(`Pari : ${nomRp} (@${discord}) mise ${montant}¥ sur ${fighterSel.value} — tag YenApp: ${tag}`);
+    if(!document.getElementById('adminPanel').classList.contains('hidden')) await renderLogs();
+
+    document.getElementById('betForm').classList.add('hidden');
+    document.getElementById('stampOk').style.display = 'block';
+    setTimeout(()=>{
+      document.getElementById('betOverlay').classList.add('hidden');
+    }, 1400);
+  }catch(err){
+    console.error('bet submit error', err);
+    errEl.textContent = "Échec de l'enregistrement : " + (err && err.message ? err.message : err);
+    errEl.style.display = 'block';
+  }finally{
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Valider le pari';
+  }
+});
+
+// ---- ADMIN ----
+document.getElementById('adminToggle').addEventListener('click', ()=>{
+  document.getElementById('adminPanel').classList.toggle('hidden');
+});
+document.getElementById('adminLoginBtn').addEventListener('click', async ()=>{
+  const val = document.getElementById('adminPass').value;
+  if(val === ADMIN_CODE){
+    isAdmin = true;
+    document.getElementById('adminLoginView').classList.add('hidden');
+    document.getElementById('adminMainView').classList.remove('hidden');
+    renderAdminList();
+    await renderLogs();
+  } else {
+    showToast('Code incorrect.', false);
+  }
+});
+document.getElementById('createFightBtn').addEventListener('click', async ()=>{
+  const a = document.getElementById('newFighterA').value.trim();
+  const b = document.getElementById('newFighterB').value.trim();
+  if(!a || !b){ showToast('Renseigne les deux noms de combattants.', false); return; }
+  if(!db){ showToast("Base indisponible ici (aperçu intégré) — teste une fois le site publié en ligne.", false); return; }
+  try{
+    await db.collection('fights').add({ fighterA:a, fighterB:b, status:'open', createdAt: Date.now() });
+    await addLog(`Combat créé : ${a} vs ${b}`);
+    document.getElementById('newFighterA').value = '';
+    document.getElementById('newFighterB').value = '';
+    showToast('Combat créé.', true);
+    await renderLogs();
+  }catch(err){
+    console.error('createFight error', err);
+    showToast("Échec de la création : " + (err && err.message ? err.message : err), false);
+  }
+});
+
+function renderAdminList(){
+  const el = document.getElementById('adminFightList');
+  if(fights.length === 0){ el.innerHTML = '<div style="color:var(--muted); font-size:12px;">Aucun combat créé.</div>'; return; }
+  let html = '';
+  for(const f of fights){
+    html += `<div class="admin-item" data-id="${f.id}">
+      <span>${escapeHtml(f.fighterA)} vs ${escapeHtml(f.fighterB)} — ${f.status}</span>
+      <span>
+        ${f.status === 'open' ? `<button class="mini-btn win" data-action="closeA" data-id="${f.id}">Clore & gagnant A</button>
+        <button class="mini-btn win" data-action="closeB" data-id="${f.id}">Clore & gagnant B</button>` : ''}
+        <button class="mini-btn del" data-action="delete" data-id="${f.id}">Supprimer</button>
+        <button class="mini-btn" data-action="view" data-id="${f.id}">Voir paris</button>
+      </span>
+    </div>
+    <div class="bets-view hidden" id="bets_${f.id}"></div>`;
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('button[data-action]').forEach(btn=>{
+    btn.addEventListener('click', ()=> handleAdminAction(btn.dataset.action, btn.dataset.id));
+  });
+}
+
+async function handleAdminAction(action, id){
+  const f = fights.find(x=>x.id === id);
+  if(!f) return;
+  if(action === 'delete'){
+    if(!confirm('Supprimer ce combat et ses paris ?')) return;
+    try{
+      const betsSnap = await db.collection('bets').where('fightId','==',id).get();
+      const batch = db.batch();
+      betsSnap.docs.forEach(d => batch.delete(d.ref));
+      batch.delete(db.collection('fights').doc(id));
+      await batch.commit();
+      await addLog(`Combat supprimé : ${f.fighterA} vs ${f.fighterB}`);
+      showToast('Combat supprimé.', true);
+      await renderLogs();
+    }catch(err){
+      console.error('delete error', err);
+      showToast("Échec de la suppression : " + (err && err.message ? err.message : err), false);
+    }
+    return;
+  }
+  if(action === 'closeA' || action === 'closeB'){
+    const winner = action === 'closeA' ? f.fighterA : f.fighterB;
+    const odds = computeOdds(f.id, f.fighterA, f.fighterB);
+    const mult = winner === f.fighterA ? odds.coteA : odds.coteB;
+    try{
+      await db.collection('fights').doc(id).update({ status:'settled', winner, finalMultiplier: mult });
+      await addLog(`Combat clôturé : ${f.fighterA} vs ${f.fighterB} — vainqueur ${winner} (cote x${mult})`);
+      showToast('Combat clôturé.', true);
+      await renderLogs();
+    }catch(err){
+      console.error('close error', err);
+      showToast("Échec de la clôture : " + (err && err.message ? err.message : err), false);
+    }
+    return;
+  }
+  if(action === 'view'){
+    const panel = document.getElementById('bets_' + id);
+    if(!panel.classList.contains('hidden')){ panel.classList.add('hidden'); return; }
+    const bets = allBets.filter(b => b.fightId === id);
+    if(bets.length === 0){
+      panel.innerHTML = '<em>Aucun pari.</em>';
+    } else {
+      let rows = bets.map(b=>`<tr><td>${escapeHtml(b.nomRp)}</td><td>${escapeHtml(b.discord)}</td><td>${escapeHtml(b.fighter)}</td><td>${b.montant}¥</td><td>${escapeHtml(b.tag)}</td></tr>`).join('');
+      panel.innerHTML = `<table><tr><th>Nom RP</th><th>Discord</th><th>Sur</th><th>Montant</th><th>Tag YenApp</th></tr>${rows}</table>`;
+    }
+    panel.classList.remove('hidden');
+  }
+}
+
+// ---- TEMPS RÉEL : écoute Firestore en direct ----
+function initRealtime(){
+  if(!db){
+    setConnStatus('err', "Firebase n'a pas pu se charger ici (bloqué par l'aperçu intégré) — teste ce site une fois publié en ligne (GitHub Pages, etc.).");
+    return;
+  }
+  db.collection('fights').orderBy('createdAt','desc').onSnapshot(snap => {
+    fights = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    setConnStatus('ok', 'Connecté — mises à jour en direct');
+    renderFights();
+    if(isAdmin) renderAdminList();
+  }, err => {
+    console.error('fights listener error', err);
+    setConnStatus('err', "Erreur de connexion à la base : " + (err && err.message ? err.message : err));
+  });
+
+  db.collection('bets').onSnapshot(snap => {
+    allBets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderFights();
+  }, err => {
+    console.error('bets listener error', err);
+  });
+}
+
+initRealtime();
+</script>
+</body>
+</html>
