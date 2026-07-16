@@ -303,6 +303,7 @@
         <div class="field">
           <label>Montant (¥, max 2000)</label>
           <input type="number" id="bMontant" required min="1" max="2000" placeholder="ex. 500">
+          <div class="hint">Les cotes affichées incluent déjà 10% de frais maison.</div>
         </div>
         <div class="field">
           <label>Tag YenApp</label>
@@ -340,6 +341,7 @@ try{
 
 <script>
 const ADMIN_CODE = "gakuran69"; // à changer si besoin, stocké côté client uniquement
+const RAKE = 0.10; // commission maison : 10% de la cagnotte totale, prélevée peu importe le vainqueur
 
 let fights = [];   // cache local, synchronisé en temps réel avec Firestore
 let allBets = [];  // cache local de tous les paris, tous combats confondus
@@ -395,9 +397,11 @@ function computeOdds(fightId, fighterA, fighterB){
     else totalB += b.montant;
   });
   const total = totalA + totalB;
-  const coteA = totalA > 0 ? (total / totalA) : 1.90;
-  const coteB = totalB > 0 ? (total / totalB) : 1.90;
-  return { totalA, totalB, total, coteA: coteA.toFixed(2), coteB: coteB.toFixed(2) };
+  const rakeAmount = total * RAKE;
+  const pot = total - rakeAmount; // ce qui reste à redistribuer aux gagnants après commission
+  const coteA = totalA > 0 ? (pot / totalA) : (1.90 * (1 - RAKE));
+  const coteB = totalB > 0 ? (pot / totalB) : (1.90 * (1 - RAKE));
+  return { totalA, totalB, total, pot, rakeAmount, coteA: coteA.toFixed(2), coteB: coteB.toFixed(2) };
 }
 
 // ---- RENDER FIGHTS ----
@@ -427,7 +431,7 @@ function renderFights(){
         </div>
       </div>
       <div class="fight-meta">
-        <span class="pool-total">Cagnotte totale : ${odds.total}¥</span>
+        <span class="pool-total">Cagnotte totale : ${odds.total}¥ · frais maison 10% inclus dans la cote</span>
         <span class="status-tag ${closed?'closed':''}">${f.status === 'open' ? 'Ouvert' : (f.status === 'settled' ? 'Terminé' : 'Fermé')}</span>
       </div>
       ${f.status === 'settled' ? `<div class="winner-banner">Vainqueur : ${escapeHtml(f.winner)} — cote finale x${f.finalMultiplier || '—'}</div>` : ''}
@@ -565,8 +569,9 @@ function renderAdminList(){
   if(fights.length === 0){ el.innerHTML = '<div style="color:var(--muted); font-size:12px;">Aucun combat créé.</div>'; return; }
   let html = '';
   for(const f of fights){
+    const odds = computeOdds(f.id, f.fighterA, f.fighterB);
     html += `<div class="admin-item" data-id="${f.id}">
-      <span>${escapeHtml(f.fighterA)} vs ${escapeHtml(f.fighterB)} — ${f.status}</span>
+      <span>${escapeHtml(f.fighterA)} vs ${escapeHtml(f.fighterB)} — ${f.status} — <span style="color:var(--tape)">part organisateur : ${odds.rakeAmount.toFixed(0)}¥</span></span>
       <span>
         ${f.status === 'open' ? `<button class="mini-btn win" data-action="closeA" data-id="${f.id}">Clore & gagnant A</button>
         <button class="mini-btn win" data-action="closeB" data-id="${f.id}">Clore & gagnant B</button>` : ''}
