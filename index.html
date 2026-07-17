@@ -297,6 +297,7 @@
         <div class="field">
           <label>Pseudo Discord</label>
           <input type="text" id="bDiscord" required placeholder="ex. ryo_gk">
+          <div class="hint">Un seul pari par personne et par combat.</div>
         </div>
         <div class="field">
           <label>Vous misez sur</label>
@@ -501,6 +502,14 @@ document.getElementById('betForm').addEventListener('submit', async (e)=>{
     return;
   }
 
+  const discordKey = discord.toLowerCase();
+  const alreadyBet = allBets.some(b => b.fightId === currentFightId && b.discord.toLowerCase() === discordKey);
+  if(alreadyBet){
+    errEl.textContent = 'Tu as déjà parié sur ce combat — un seul pari par personne et par combat.';
+    errEl.style.display = 'block';
+    return;
+  }
+
   const submitBtn = document.querySelector('#betForm .submit-btn');
   if(!db){
     errEl.textContent = "Base indisponible ici (aperçu intégré) — teste une fois le site publié en ligne.";
@@ -511,6 +520,15 @@ document.getElementById('betForm').addEventListener('submit', async (e)=>{
   submitBtn.textContent = 'Envoi…';
 
   try{
+    // double vérification côté serveur juste avant l'écriture, pour éviter les doublons en cas de clics rapides
+    const dupCheck = await db.collection('bets').where('fightId','==',currentFightId).where('discord','==',discord).get();
+    if(!dupCheck.empty){
+      errEl.textContent = 'Tu as déjà parié sur ce combat — un seul pari par personne et par combat.';
+      errEl.style.display = 'block';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Valider le pari';
+      return;
+    }
     await db.collection('bets').add({
       fightId: currentFightId, nomRp, discord, fighter: fighterSel.value, montant, tag, timestamp: Date.now()
     });
