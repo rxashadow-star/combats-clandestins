@@ -573,8 +573,9 @@ function renderAdminList(){
     html += `<div class="admin-item" data-id="${f.id}">
       <span>${escapeHtml(f.fighterA)} vs ${escapeHtml(f.fighterB)} — ${f.status} — <span style="color:var(--tape)">part organisateur : ${odds.rakeAmount.toFixed(0)}¥</span></span>
       <span>
-        ${f.status === 'open' ? `<button class="mini-btn win" data-action="closeA" data-id="${f.id}">Clore & gagnant A</button>
-        <button class="mini-btn win" data-action="closeB" data-id="${f.id}">Clore & gagnant B</button>` : ''}
+        ${f.status === 'open' ? `<button class="mini-btn win" data-action="close" data-id="${f.id}">Clore les paris</button>` : ''}
+        ${f.status === 'closed' ? `<button class="mini-btn win" data-action="closeA" data-id="${f.id}">Vainqueur : ${escapeHtml(f.fighterA)}</button>
+        <button class="mini-btn win" data-action="closeB" data-id="${f.id}">Vainqueur : ${escapeHtml(f.fighterB)}</button>` : ''}
         <button class="mini-btn del" data-action="delete" data-id="${f.id}">Supprimer</button>
         <button class="mini-btn" data-action="view" data-id="${f.id}">Voir paris</button>
       </span>
@@ -587,7 +588,43 @@ function renderAdminList(){
   });
 }
 
-async function handleAdminAction(action, id){
+function renderBetsPanel(id){
+  const panel = document.getElementById('bets_' + id);
+  if(!panel) return;
+  const bets = allBets.filter(b => b.fightId === id);
+  if(bets.length === 0){
+    panel.innerHTML = '<em>Aucun pari.</em>';
+    return;
+  }
+  let rows = bets.map(b=>`<tr>
+    <td>${escapeHtml(b.nomRp)}</td>
+    <td>${escapeHtml(b.discord)}</td>
+    <td>${escapeHtml(b.fighter)}</td>
+    <td>${b.montant}¥</td>
+    <td>${escapeHtml(b.tag)}</td>
+    <td><button class="mini-btn del" data-bet-id="${b.id}" data-fight-id="${id}">Suppr</button></td>
+  </tr>`).join('');
+  panel.innerHTML = `<table><tr><th>Nom RP</th><th>Discord</th><th>Sur</th><th>Montant</th><th>Tag YenApp</th><th></th></tr>${rows}</table>`;
+  panel.querySelectorAll('button[data-bet-id]').forEach(btn=>{
+    btn.addEventListener('click', ()=> deleteBet(btn.dataset.betId, btn.dataset.fightId));
+  });
+}
+
+async function deleteBet(betId, fightId){
+  const bet = allBets.find(b => b.id === betId);
+  if(!bet) return;
+  if(!confirm(`Supprimer le pari de ${bet.nomRp} (${bet.montant}¥ sur ${bet.fighter}) ?`)) return;
+  try{
+    await db.collection('bets').doc(betId).delete();
+    await addLog(`Pari supprimé : ${bet.nomRp} (@${bet.discord}) — ${bet.montant}¥ sur ${bet.fighter} (tag ${bet.tag})`);
+    showToast('Pari supprimé.', true);
+    await renderLogs();
+    renderBetsPanel(fightId);
+  }catch(err){
+    console.error('deleteBet error', err);
+    showToast("Échec de la suppression du pari : " + (err && err.message ? err.message : err), false);
+  }
+}
   const f = fights.find(x=>x.id === id);
   if(!f) return;
   if(action === 'delete'){
@@ -604,6 +641,18 @@ async function handleAdminAction(action, id){
     }catch(err){
       console.error('delete error', err);
       showToast("Échec de la suppression : " + (err && err.message ? err.message : err), false);
+    }
+    return;
+  }
+  if(action === 'close'){
+    try{
+      await db.collection('fights').doc(id).update({ status:'closed' });
+      await addLog(`Paris clos : ${f.fighterA} vs ${f.fighterB} — en attente du résultat`);
+      showToast('Paris clos. Déclare le vainqueur une fois le combat terminé.', true);
+      await renderLogs();
+    }catch(err){
+      console.error('close error', err);
+      showToast("Échec de la clôture : " + (err && err.message ? err.message : err), false);
     }
     return;
   }
@@ -625,13 +674,7 @@ async function handleAdminAction(action, id){
   if(action === 'view'){
     const panel = document.getElementById('bets_' + id);
     if(!panel.classList.contains('hidden')){ panel.classList.add('hidden'); return; }
-    const bets = allBets.filter(b => b.fightId === id);
-    if(bets.length === 0){
-      panel.innerHTML = '<em>Aucun pari.</em>';
-    } else {
-      let rows = bets.map(b=>`<tr><td>${escapeHtml(b.nomRp)}</td><td>${escapeHtml(b.discord)}</td><td>${escapeHtml(b.fighter)}</td><td>${b.montant}¥</td><td>${escapeHtml(b.tag)}</td></tr>`).join('');
-      panel.innerHTML = `<table><tr><th>Nom RP</th><th>Discord</th><th>Sur</th><th>Montant</th><th>Tag YenApp</th></tr>${rows}</table>`;
-    }
+    renderBetsPanel(id);
     panel.classList.remove('hidden');
   }
 }
