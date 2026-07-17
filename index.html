@@ -625,6 +625,7 @@ async function deleteBet(betId, fightId){
     showToast("Échec de la suppression du pari : " + (err && err.message ? err.message : err), false);
   }
 }
+async function handleAdminAction(action, id){
   const f = fights.find(x=>x.id === id);
   if(!f) return;
   if(action === 'delete'){
