@@ -197,6 +197,8 @@
   .bets-view{ margin-top:10px; font-size:11px; color:var(--muted);}
   .bets-view table{width:100%; border-collapse:collapse; margin-top:6px;}
   .bets-view td, .bets-view th{ padding:4px 6px; border-bottom:1px solid var(--line); text-align:left;}
+  .bets-view tr.bet-paid td{ color:#7a9c6f; }
+  .bets-view input.paid-check{ width:16px; height:16px; cursor:pointer; }
 
   footer{text-align:center; margin-top:60px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:11px;}
 
@@ -596,18 +598,37 @@ function renderBetsPanel(id){
     panel.innerHTML = '<em>Aucun pari.</em>';
     return;
   }
-  let rows = bets.map(b=>`<tr>
+  const paidCount = bets.filter(b => b.paid).length;
+  let rows = bets.map(b=>`<tr class="${b.paid ? 'bet-paid' : ''}">
     <td>${escapeHtml(b.nomRp)}</td>
     <td>${escapeHtml(b.discord)}</td>
     <td>${escapeHtml(b.fighter)}</td>
     <td>${b.montant}¥</td>
     <td>${escapeHtml(b.tag)}</td>
+    <td style="text-align:center;"><input type="checkbox" class="paid-check" data-bet-id="${b.id}" data-fight-id="${id}" ${b.paid ? 'checked' : ''}></td>
     <td><button class="mini-btn del" data-bet-id="${b.id}" data-fight-id="${id}">Suppr</button></td>
   </tr>`).join('');
-  panel.innerHTML = `<table><tr><th>Nom RP</th><th>Discord</th><th>Sur</th><th>Montant</th><th>Tag YenApp</th><th></th></tr>${rows}</table>`;
+  panel.innerHTML = `<div style="margin-bottom:6px;">${paidCount}/${bets.length} paris payés</div><table><tr><th>Nom RP</th><th>Discord</th><th>Sur</th><th>Montant</th><th>Tag YenApp</th><th>Payé</th><th></th></tr>${rows}</table>`;
+  panel.querySelectorAll('input.paid-check').forEach(chk=>{
+    chk.addEventListener('change', ()=> togglePaid(chk.dataset.betId, chk.dataset.fightId, chk.checked));
+  });
   panel.querySelectorAll('button[data-bet-id]').forEach(btn=>{
     btn.addEventListener('click', ()=> deleteBet(btn.dataset.betId, btn.dataset.fightId));
   });
+}
+
+async function togglePaid(betId, fightId, paid){
+  const bet = allBets.find(b => b.id === betId);
+  if(!bet) return;
+  try{
+    await db.collection('bets').doc(betId).update({ paid });
+    await addLog(`${paid ? 'Marqué payé' : 'Marqué non payé'} : ${bet.nomRp} (@${bet.discord}) — ${bet.montant}¥ sur ${bet.fighter} (tag ${bet.tag})`);
+    if(!document.getElementById('adminPanel').classList.contains('hidden')) await renderLogs();
+    renderBetsPanel(fightId);
+  }catch(err){
+    console.error('togglePaid error', err);
+    showToast("Échec de la mise à jour : " + (err && err.message ? err.message : err), false);
+  }
 }
 
 async function deleteBet(betId, fightId){
