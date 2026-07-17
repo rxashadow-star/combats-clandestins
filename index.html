@@ -297,7 +297,6 @@
         <div class="field">
           <label>Pseudo Discord</label>
           <input type="text" id="bDiscord" required placeholder="ex. ryo_gk">
-          <div class="hint">Un seul pari par personne et par combat.</div>
         </div>
         <div class="field">
           <label>Vous misez sur</label>
@@ -393,6 +392,9 @@ async function renderLogs(){
 }
 
 // ---- ODDS ----
+function floorOdds(x){
+  return (Math.floor(x * 10) / 10).toFixed(1);
+}
 function computeOdds(fightId, fighterA, fighterB){
   let totalA = 0, totalB = 0;
   allBets.filter(b => b.fightId === fightId).forEach(b=>{
@@ -502,14 +504,6 @@ document.getElementById('betForm').addEventListener('submit', async (e)=>{
     return;
   }
 
-  const discordKey = discord.toLowerCase();
-  const alreadyBet = allBets.some(b => b.fightId === currentFightId && b.discord.toLowerCase() === discordKey);
-  if(alreadyBet){
-    errEl.textContent = 'Tu as déjà parié sur ce combat — un seul pari par personne et par combat.';
-    errEl.style.display = 'block';
-    return;
-  }
-
   const submitBtn = document.querySelector('#betForm .submit-btn');
   if(!db){
     errEl.textContent = "Base indisponible ici (aperçu intégré) — teste une fois le site publié en ligne.";
@@ -520,15 +514,6 @@ document.getElementById('betForm').addEventListener('submit', async (e)=>{
   submitBtn.textContent = 'Envoi…';
 
   try{
-    // double vérification côté serveur juste avant l'écriture, pour éviter les doublons en cas de clics rapides
-    const dupCheck = await db.collection('bets').where('fightId','==',currentFightId).where('discord','==',discord).get();
-    if(!dupCheck.empty){
-      errEl.textContent = 'Tu as déjà parié sur ce combat — un seul pari par personne et par combat.';
-      errEl.style.display = 'block';
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Valider le pari';
-      return;
-    }
     await db.collection('bets').add({
       fightId: currentFightId, nomRp, discord, fighter: fighterSel.value, montant, tag, timestamp: Date.now()
     });
@@ -596,11 +581,13 @@ function renderAdminList(){
         ${f.status === 'open' ? `<button class="mini-btn win" data-action="close" data-id="${f.id}">Clore les paris</button>` : ''}
         ${f.status === 'closed' ? `<button class="mini-btn win" data-action="closeA" data-id="${f.id}">Vainqueur : ${escapeHtml(f.fighterA)}</button>
         <button class="mini-btn win" data-action="closeB" data-id="${f.id}">Vainqueur : ${escapeHtml(f.fighterB)}</button>` : ''}
+        ${f.status === 'settled' ? `<button class="mini-btn win" data-action="viewWinners" data-id="${f.id}">Voir gagnants</button>` : ''}
         <button class="mini-btn del" data-action="delete" data-id="${f.id}">Supprimer</button>
         <button class="mini-btn" data-action="view" data-id="${f.id}">Voir paris</button>
       </span>
     </div>
-    <div class="bets-view hidden" id="bets_${f.id}"></div>`;
+    <div class="bets-view hidden" id="bets_${f.id}"></div>
+    <div class="bets-view hidden" id="winners_${f.id}"></div>`;
   }
   el.innerHTML = html;
   el.querySelectorAll('button[data-action]').forEach(btn=>{
@@ -664,6 +651,36 @@ async function deleteBet(betId, fightId){
     showToast("Échec de la suppression du pari : " + (err && err.message ? err.message : err), false);
   }
 }
+
+function renderWinnersPanel(id){
+  const panel = document.getElementById('winners_' + id);
+  if(!panel) return;
+  const f = fights.find(x=>x.id === id);
+  if(!f || f.status !== 'settled'){ panel.innerHTML = '<em>Combat pas encore terminé.</em>'; return; }
+  const winners = allBets.filter(b => b.fightId === id && b.fighter === f.winner);
+  if(winners.length === 0){
+    panel.innerHTML = '<em>Aucun pari gagnant sur ce combat.</em>';
+    return;
+  }
+  const mult = parseFloat(f.finalMultiplier);
+  const paidCount = winners.filter(b => b.paid).length;
+  let rows = winners.map(b=>{
+    const gain = (b.montant * mult).toFixed(0);
+    return `<tr class="${b.paid ? 'bet-paid' : ''}">
+    <td>${escapeHtml(b.nomRp)}</td>
+    <td>${escapeHtml(b.discord)}</td>
+    <td>${b.montant}¥</td>
+    <td>${gain}¥</td>
+    <td>${escapeHtml(b.tag)}</td>
+    <td style="text-align:center;"><input type="checkbox" class="paid-check" data-bet-id="${b.id}" data-fight-id="${id}" ${b.paid ? 'checked' : ''}></td>
+  </tr>`;
+  }).join('');
+  panel.innerHTML = `<div style="margin-bottom:6px; color:var(--tape);">🏆 Gagnants sur ${escapeHtml(f.winner)} (cote x${f.finalMultiplier}) — ${paidCount}/${winners.length} payés</div><table><tr><th>Nom RP</th><th>Discord</th><th>Mise</th><th>Gain total</th><th>Tag YenApp</th><th>Payé</th></tr>${rows}</table>`;
+  panel.querySelectorAll('input.paid-check').forEach(chk=>{
+    chk.addEventListener('change', ()=> togglePaid(chk.dataset.betId, chk.dataset.fightId, chk.checked).then(()=> renderWinnersPanel(id)));
+  });
+}
+
 async function handleAdminAction(action, id){
   const f = fights.find(x=>x.id === id);
   if(!f) return;
@@ -699,7 +716,8 @@ async function handleAdminAction(action, id){
   if(action === 'closeA' || action === 'closeB'){
     const winner = action === 'closeA' ? f.fighterA : f.fighterB;
     const odds = computeOdds(f.id, f.fighterA, f.fighterB);
-    const mult = winner === f.fighterA ? odds.coteA : odds.coteB;
+    const rawMult = winner === f.fighterA ? odds.coteA : odds.coteB;
+    const mult = floorOdds(parseFloat(rawMult)); // le calcul des gains utilise toujours la cote arrondie au dixième inférieur
     try{
       await db.collection('fights').doc(id).update({ status:'settled', winner, finalMultiplier: mult });
       await addLog(`Combat clôturé : ${f.fighterA} vs ${f.fighterB} — vainqueur ${winner} (cote x${mult})`);
@@ -715,6 +733,12 @@ async function handleAdminAction(action, id){
     const panel = document.getElementById('bets_' + id);
     if(!panel.classList.contains('hidden')){ panel.classList.add('hidden'); return; }
     renderBetsPanel(id);
+    panel.classList.remove('hidden');
+  }
+  if(action === 'viewWinners'){
+    const panel = document.getElementById('winners_' + id);
+    if(!panel.classList.contains('hidden')){ panel.classList.add('hidden'); return; }
+    renderWinnersPanel(id);
     panel.classList.remove('hidden');
   }
 }
