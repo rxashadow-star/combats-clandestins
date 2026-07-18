@@ -305,7 +305,7 @@
         <div class="field">
           <label>Montant (¥, max 2000)</label>
           <input type="number" id="bMontant" required min="1" max="2000" placeholder="ex. 500">
-          <div class="hint">Les cotes affichées incluent déjà 15% de frais maison.</div>
+          <div class="hint">Les cotes affichées incluent déjà 10% de frais maison.</div>
         </div>
         <div class="field">
           <label>Tag YenApp</label>
@@ -343,7 +343,7 @@ try{
 
 <script>
 const ADMIN_CODE = "gakuran69"; // à changer si besoin, stocké côté client uniquement
-const RAKE = 0.15; // commission maison : 15% de la cagnotte totale, prélevée peu importe le vainqueur
+const RAKE = 0.10; // commission maison : 10% de la cagnotte totale, prélevée peu importe le vainqueur
 
 let fights = [];   // cache local, synchronisé en temps réel avec Firestore
 let allBets = [];  // cache local de tous les paris, tous combats confondus
@@ -436,7 +436,7 @@ function renderFights(){
         </div>
       </div>
       <div class="fight-meta">
-        <span class="pool-total">Cagnotte totale : ${odds.total}¥ · frais maison 15% inclus dans la cote</span>
+        <span class="pool-total">Cagnotte totale : ${odds.total}¥ · frais maison 10% inclus dans la cote</span>
         <span class="status-tag ${closed?'closed':''}">${f.status === 'open' ? 'Ouvert' : (f.status === 'settled' ? 'Terminé' : 'Fermé')}</span>
       </div>
       ${f.status === 'settled' ? `<div class="winner-banner">Vainqueur : ${escapeHtml(f.winner)} — cote finale x${f.finalMultiplier || '—'}</div>` : ''}
